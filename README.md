@@ -29,7 +29,11 @@ flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/fl
 
 ### Windows
 
-La versione Windows (`.exe` singolo) è in arrivo.
+Scarica `CarouselSplitter.exe` dalle Releases e fai doppio clic: non serve installare nulla. Puoi trascinare le immagini sulla finestra o caricarne più di una insieme.
+
+Windows SmartScreen potrebbe mostrare un avviso ("Windows ha protetto il PC") perché l'eseguibile non è firmato: clicca su *Ulteriori informazioni* → *Esegui comunque*. Il codice è tutto in questa repo e l'eseguibile viene compilato automaticamente da GitHub Actions.
+
+Per eseguirlo da sorgente: `pip install -r windows/requirements.txt` e poi `python windows/carousel_splitter_win.py`.
 
 ## Esecuzione da sorgente (Linux)
 

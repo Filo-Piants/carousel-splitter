@@ -1,6 +1,7 @@
-# Da attivare quando viene aggiunta la versione Windows in windows/
 name: Windows
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -15,8 +16,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r windows/requirements.txt pyinstaller
-      - run: pyinstaller --onefile --windowed --name CarouselSplitter windows/carousel_splitter_win.py
+      - run: pyinstaller --onefile --windowed --collect-all tkinterdnd2 --name CarouselSplitter windows/carousel_splitter_win.py
       - uses: actions/upload-artifact@v4
         with:
           name: CarouselSplitter-windows
           path: dist/CarouselSplitter.exe
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: dist/CarouselSplitter.exe
