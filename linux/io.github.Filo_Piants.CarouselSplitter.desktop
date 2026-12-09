@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Carousel Splitter
+Comment=Split a wide image into carousel slides
+Exec=carousel-splitter %f
+Icon=io.github.Filo_Piants.CarouselSplitter
+Type=Application
+Categories=Graphics;
+MimeType=image/png;image/jpeg;image/webp;image/tiff;image/bmp;
+StartupNotify=true

@@ -1,0 +1,26 @@
+name: Flatpak
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  flatpak:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: carousel-splitter.flatpak
+          manifest-path: linux/io.github.Filo_Piants.CarouselSplitter.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: carousel-splitter.flatpak

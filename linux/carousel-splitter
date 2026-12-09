@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 /app/bin/carousel_splitter.py "$@"

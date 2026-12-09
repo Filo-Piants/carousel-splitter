@@ -1,0 +1,33 @@
+app-id: io.github.Filo_Piants.CarouselSplitter
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: carousel-splitter
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home
+
+modules:
+  - name: carousel-splitter
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 carousel_splitter.py /app/bin/carousel_splitter.py
+      - install -Dm755 carousel-splitter /app/bin/carousel-splitter
+      - install -Dm644 io.github.Filo_Piants.CarouselSplitter.desktop /app/share/applications/io.github.Filo_Piants.CarouselSplitter.desktop
+      - install -Dm644 io.github.Filo_Piants.CarouselSplitter.metainfo.xml /app/share/metainfo/io.github.Filo_Piants.CarouselSplitter.metainfo.xml
+      - install -Dm644 io.github.Filo_Piants.CarouselSplitter.svg /app/share/icons/hicolor/scalable/apps/io.github.Filo_Piants.CarouselSplitter.svg
+    sources:
+      - type: file
+        path: carousel_splitter.py
+      - type: file
+        path: carousel-splitter
+      - type: file
+        path: io.github.Filo_Piants.CarouselSplitter.desktop
+      - type: file
+        path: io.github.Filo_Piants.CarouselSplitter.metainfo.xml
+      - type: file
+        path: io.github.Filo_Piants.CarouselSplitter.svg
