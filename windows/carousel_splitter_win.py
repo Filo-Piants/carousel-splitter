@@ -29,6 +29,38 @@ Image.MAX_IMAGE_PIXELS = None
 FORMATS = [("PNG", "PNG", "png"), ("JPEG", "JPEG", "jpg")]
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
 
+LIGHT = {
+    "bg": "#f3f3f3", "fg": "#1a1a1a", "muted": "#6b6b6b", "field": "#ffffff",
+    "button": "#e1e1e1", "button_active": "#d0d0d0", "border": "#c4c4c4",
+    "select": "#0078d4", "select_fg": "#ffffff", "canvas": "#e4e4e4",
+    "placeholder": "#666666",
+}
+DARK = {
+    "bg": "#202020", "fg": "#f0f0f0", "muted": "#9a9a9a", "field": "#2d2d2d",
+    "button": "#333333", "button_active": "#444444", "border": "#4a4a4a",
+    "select": "#0a64ad", "select_fg": "#ffffff", "canvas": "#161616",
+    "placeholder": "#8a8a8a",
+}
+
+
+def system_prefers_dark():
+    """True if Windows apps use the dark theme (Settings > Personalization > Colors).
+
+    Set CAROUSEL_SPLITTER_THEME=dark|light to force a theme (useful for testing).
+    """
+    forced = os.environ.get("CAROUSEL_SPLITTER_THEME", "").lower()
+    if forced in ("dark", "light"):
+        return forced == "dark"
+    if not sys.platform.startswith("win"):
+        return False
+    try:
+        import winreg
+        key = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
+    except OSError:
+        return False
+
 
 def load_oriented(path):
     """Open an image, honouring EXIF orientation."""
@@ -60,7 +92,12 @@ class SplitterApp(BaseTk):
         for v in (self.w_var, self.h_var):
             v.trace_add("write", lambda *_: self._on_settings_changed())
 
+        self.dark = None
+        self.pal = LIGHT
+        self.style = ttk.Style(self)
         self._build_ui()
+        self._apply_theme(system_prefers_dark())
+        self.after(2000, self._poll_theme)
 
         if HAS_DND:
             self.drop_target_register(DND_FILES)
@@ -74,7 +111,7 @@ class SplitterApp(BaseTk):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
 
-        self.canvas = tk.Canvas(self, bg="#2b2b2b", highlightthickness=0)
+        self.canvas = tk.Canvas(self, bg=self.pal["canvas"], highlightthickness=0)
         self.canvas.grid(row=0, column=0, sticky="nsew")
         self.canvas.bind("<Configure>", lambda e: self._render())
 
@@ -109,23 +146,113 @@ class SplitterApp(BaseTk):
         ttk.Label(form, text="File name prefix").grid(row=2, column=0, sticky="w", pady=3)
         ttk.Entry(form, textvariable=self.prefix_var, width=12).grid(row=2, column=1, sticky="e")
         ttk.Label(form, text="Format").grid(row=3, column=0, sticky="w", pady=3)
-        ttk.Combobox(form, textvariable=self.format_var, state="readonly", width=9,
-                     values=[f[0] for f in FORMATS]).grid(row=3, column=1, sticky="e")
+        self.format_combo = ttk.Combobox(form, textvariable=self.format_var, state="readonly",
+                                         width=9, values=[f[0] for f in FORMATS])
+        self.format_combo.grid(row=3, column=1, sticky="e")
 
         ttk.Label(form, text="Output folder").grid(row=4, column=0, sticky="w", pady=(8, 0))
         ttk.Button(form, text="Choose…", command=self.on_choose_folder).grid(
             row=4, column=1, sticky="e", pady=(8, 0))
-        self.folder_label = ttk.Label(form, text="Next to each image", foreground="gray",
+        self.folder_label = ttk.Label(form, text="Next to each image", style="Dim.TLabel",
                                       wraplength=260, justify="left")
         self.folder_label.grid(row=5, column=0, columnspan=2, sticky="w")
 
         self.info_label = ttk.Label(side, text="", wraplength=300, justify="left",
-                                    foreground="gray")
+                                    style="Dim.TLabel")
         self.info_label.pack(fill="x", pady=8)
 
         self.split_btn = ttk.Button(side, text="Split Image(s)", command=self.on_split,
                                     state="disabled")
         self.split_btn.pack(fill="x", ipady=4)
+
+    # ---------- Theme ----------
+    def _poll_theme(self):
+        """Follow the system light/dark setting while the app is running."""
+        dark = system_prefers_dark()
+        if dark != self.dark:
+            self._apply_theme(dark)
+        self.after(2000, self._poll_theme)
+
+    def _apply_theme(self, dark):
+        self.dark = dark
+        p = DARK if dark else LIGHT
+        self.pal = p
+        st = self.style
+        st.theme_use("clam")
+
+        self.configure(bg=p["bg"])
+        st.configure(".", background=p["bg"], foreground=p["fg"], fieldbackground=p["field"],
+                     bordercolor=p["border"], lightcolor=p["bg"], darkcolor=p["bg"],
+                     troughcolor=p["field"], insertcolor=p["fg"], focuscolor=p["bg"])
+        st.configure("Dim.TLabel", foreground=p["muted"])
+        st.configure("TLabelframe", background=p["bg"], bordercolor=p["border"],
+                     lightcolor=p["bg"], darkcolor=p["bg"])
+        st.configure("TLabelframe.Label", background=p["bg"], foreground=p["fg"])
+
+        st.configure("TButton", background=p["button"], foreground=p["fg"],
+                     bordercolor=p["border"], lightcolor=p["button"], darkcolor=p["button"],
+                     focuscolor=p["button"], padding=(8, 3))
+        st.map("TButton",
+               background=[("disabled", p["bg"]), ("pressed", p["button_active"]),
+                           ("active", p["button_active"])],
+               foreground=[("disabled", p["muted"])])
+
+        for name in ("TEntry", "TSpinbox", "TCombobox"):
+            st.configure(name, fieldbackground=p["field"], foreground=p["fg"],
+                         insertcolor=p["fg"], bordercolor=p["border"],
+                         lightcolor=p["field"], darkcolor=p["field"],
+                         selectbackground=p["select"], selectforeground=p["select_fg"])
+        for name in ("TSpinbox", "TCombobox"):
+            st.configure(name, background=p["button"], arrowcolor=p["fg"])
+        st.map("TCombobox",
+               fieldbackground=[("readonly", p["field"])],
+               foreground=[("readonly", p["fg"]), ("disabled", p["muted"])],
+               selectbackground=[("readonly", p["field"])],
+               selectforeground=[("readonly", p["fg"])],
+               background=[("active", p["button_active"])])
+        st.configure("Vertical.TScrollbar", background=p["button"], troughcolor=p["field"],
+                     bordercolor=p["border"], lightcolor=p["button"], darkcolor=p["button"],
+                     arrowcolor=p["fg"])
+        st.map("Vertical.TScrollbar", background=[("active", p["button_active"])])
+
+        # Classic tk widgets and the combobox drop-down list don't follow ttk styles.
+        self.listbox.configure(bg=p["field"], fg=p["fg"], selectbackground=p["select"],
+                               selectforeground=p["select_fg"], relief="flat", borderwidth=0,
+                               highlightthickness=1, highlightbackground=p["border"],
+                               highlightcolor=p["select"])
+        self.canvas.configure(bg=p["canvas"])
+        self.option_add("*TCombobox*Listbox.background", p["field"])
+        self.option_add("*TCombobox*Listbox.foreground", p["fg"])
+        self.option_add("*TCombobox*Listbox.selectBackground", p["select"])
+        self.option_add("*TCombobox*Listbox.selectForeground", p["select_fg"])
+        try:  # drop-down already created: restyle it directly
+            pop = self.tk.call("ttk::combobox::PopdownWindow", str(self.format_combo))
+            self.tk.call(f"{pop}.f.l", "configure", "-background", p["field"],
+                         "-foreground", p["fg"], "-selectbackground", p["select"],
+                         "-selectforeground", p["select_fg"])
+        except tk.TclError:
+            pass
+
+        self._set_titlebar_dark(dark)
+        self._render()
+
+    def _set_titlebar_dark(self, dark):
+        """Dark title bar on Windows 10 (20H1+) and 11. Best effort."""
+        if not sys.platform.startswith("win"):
+            return
+        try:
+            import ctypes
+            self.update_idletasks()
+            hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
+            value = ctypes.c_int(1 if dark else 0)
+            for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (19 on older builds)
+                if ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                        hwnd, attr, ctypes.byref(value), ctypes.sizeof(value)) == 0:
+                    break
+            # make Windows repaint the frame right away
+            ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x37)
+        except Exception:  # noqa: BLE001
+            pass
 
     # ---------- Helpers ----------
     def _tile_size(self):
@@ -284,7 +411,7 @@ class SplitterApp(BaseTk):
         if self.current_img is None:
             hint = "Drag images here\nor click “Open Images…”" if HAS_DND \
                 else "Click “Open Images…”"
-            c.create_text(cw / 2, ch / 2, text=hint, fill="#aaaaaa",
+            c.create_text(cw / 2, ch / 2, text=hint, fill=self.pal["placeholder"],
                           font=("Segoe UI", 14), justify="center")
             return
 

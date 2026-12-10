@@ -39,7 +39,7 @@ class SplitterWindow(Adw.ApplicationWindow):
         self.empty = Adw.StatusPage(
             icon_name="image-x-generic-symbolic",
             title="No image loaded",
-            description="Open the long image you want to split into slides.",
+            description="Open the long image you want to split into slides, or drop it here.",
             hexpand=True,
             vexpand=True,
         )
@@ -118,6 +118,11 @@ class SplitterWindow(Adw.ApplicationWindow):
         view.add_top_bar(header)
         view.set_content(self.toasts)
         self.set_content(view)
+
+        # ---------- Drag & drop ----------
+        drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        drop.connect("drop", self._on_drop)
+        self.add_controller(drop)
 
     # ---------- Helpers ----------
     def _fmt(self):
@@ -205,6 +210,16 @@ class SplitterWindow(Adw.ApplicationWindow):
         except GLib.Error:
             return  # cancelled
         self.load_image(gfile.get_path())
+
+    def _on_drop(self, target, value, x, y):
+        files = value.get_files()
+        paths = [f.get_path() for f in files if f.get_path()]
+        if not paths:
+            return False
+        if len(paths) > 1:
+            self.toasts.add_toast(Adw.Toast.new("Only the first image was loaded"))
+        self.load_image(paths[0])
+        return True
 
     def load_image(self, path):
         try:

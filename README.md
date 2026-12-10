@@ -29,7 +29,7 @@ flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/fl
 
 ### Windows
 
-Scarica `CarouselSplitter.exe` dalle Releases e fai doppio clic: non serve installare nulla. Puoi trascinare le immagini sulla finestra o caricarne più di una insieme.
+Scarica `CarouselSplitter.exe` dalle Releases e fai doppio clic: non serve installare nulla. Puoi trascinare le immagini sulla finestra o caricarne più di una insieme. Il tema scuro si attiva da solo se Windows usa la modalità scura per le app, e segue il sistema anche se lo cambi mentre il programma è aperto.
 
 Windows SmartScreen potrebbe mostrare un avviso ("Windows ha protetto il PC") perché l'eseguibile non è firmato: clicca su *Ulteriori informazioni* → *Esegui comunque*. Il codice è tutto in questa repo e l'eseguibile viene compilato automaticamente da GitHub Actions.
 
