@@ -1,0 +1,616 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Carousel Splitter</title>
+<meta name="description" content="Cut a wide image into equal carousel slides, right in your browser. Nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%233584e4'/%3E%3Crect x='14' y='30' width='30' height='68' rx='5' fill='%23fff'/%3E%3Crect x='49' y='30' width='30' height='68' rx='5' fill='%23fff' opacity='.85'/%3E%3Crect x='84' y='30' width='30' height='68' rx='5' fill='%23fff' opacity='.7'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f9;
+  --text: #15202b;
+  --muted: #566475;
+  --line: #ccd5df;
+  --field: #ffffff;
+  --stage: #e3e9f1;
+  --accent: #1f66c4;
+  --accent-ink: #ffffff;
+  --cut: #e5384a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181d;
+    --text: #eaeef3;
+    --muted: #94a1af;
+    --line: #333d48;
+    --field: #1d232a;
+    --stage: #0e1216;
+    --accent: #5aa0f5;
+    --accent-ink: #0b1420;
+    --cut: #ff6b78;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.wrap { max-width: 1120px; margin: 0 auto; }
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; margin: 0; }
+.tagline { margin: 0 0 20px; color: var(--muted); max-width: 62ch; }
+
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+@media (max-width: 860px) { .app { grid-template-columns: minmax(0, 1fr); } }
+
+/* Stage: preview or empty state */
+.stage {
+  background: var(--stage);
+  border-radius: 14px;
+  height: clamp(300px, 64vh, 660px);
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+@media (max-width: 860px) { .stage { height: clamp(240px, 46vh, 460px); } }
+.stage canvas { display: block; border-radius: 2px; }
+.drop {
+  appearance: none; background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+  width: 100%; height: 100%; padding: 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  text-align: center;
+}
+.drop svg { width: min(220px, 60%); height: auto; margin-bottom: 14px; }
+.drop svg .slide { fill: var(--field); stroke: var(--line); stroke-width: 2; }
+.drop svg .cut { stroke: var(--cut); stroke-width: 3; stroke-dasharray: 7 6; stroke-linecap: round; }
+.drop strong { font-size: 1.1rem; }
+.drop span { color: var(--muted); }
+.drop:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Panel */
+.panel { display: flex; flex-direction: column; gap: 16px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+button, select, input { font: inherit; color: inherit; }
+.btn {
+  appearance: none; cursor: pointer;
+  min-height: 44px; padding: 0 16px; border-radius: 10px;
+  background: var(--field); border: 1px solid var(--line);
+}
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--accent); }
+.btn.wide { width: 100%; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.list { list-style: none; margin: 0; padding: 0; max-height: 168px; overflow: auto;
+        border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
+.list li + li { border-top: 1px solid var(--line); }
+.item {
+  appearance: none; background: none; border: 0; cursor: pointer; width: 100%; text-align: left;
+  min-height: 44px; padding: 6px 12px; display: flex; justify-content: space-between; gap: 12px; align-items: center;
+}
+.item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item small { color: var(--muted); white-space: nowrap; }
+.item[aria-current="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fields label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); }
+.fields input, .fields select {
+  min-height: 44px; padding: 0 12px; border-radius: 10px; width: 100%;
+  background: var(--field); border: 1px solid var(--line); color: var(--text); font-size: 16px;
+}
+
+.info { margin: 0; color: var(--muted); font-size: .92rem; white-space: pre-line; min-height: 1.4em; }
+.status { margin: 0; font-size: .92rem; min-height: 1.4em; }
+.status.error { color: var(--cut); }
+
+/* Results */
+.results { margin-top: 32px; }
+.results-head { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.results-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hint { color: var(--muted); font-size: .92rem; margin: 0 0 16px; max-width: 70ch; }
+.group h3 { font-size: .95rem; margin: 18px 0 8px; font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+.slide-link { display: block; text-decoration: none; color: inherit; }
+.slide-link .thumb { display: block; width: 100%; border-radius: 6px; object-fit: cover; background: var(--stage); }
+.slide-link span { display: block; font-size: .82rem; color: var(--muted); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+footer { margin-top: 40px; color: var(--muted); font-size: .88rem; }
+footer a { color: inherit; text-underline-offset: 3px; }
+
+/* Drop overlay (whole page) */
+body.dragging::after {
+  content: "Drop to add images";
+  position: fixed; inset: 10px; z-index: 10; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  border: 3px dashed var(--accent); border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  font-size: 1.4rem; font-weight: 600;
+}
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Carousel Splitter</h1>
+    <p class="tagline">Cut a wide image into equal slides for a carousel. Everything happens on your device: your images are never uploaded.</p>
+  </header>
+
+  <main class="app">
+    <section class="stage" id="stage" aria-label="Preview">
+      <button type="button" class="drop" id="drop">
+        <svg viewBox="0 0 220 120" aria-hidden="true">
+          <rect class="slide" x="8" y="10" width="62" height="100" rx="8"/>
+          <rect class="slide" x="79" y="10" width="62" height="100" rx="8"/>
+          <rect class="slide" x="150" y="10" width="62" height="100" rx="8"/>
+          <line class="cut" x1="74.5" y1="2" x2="74.5" y2="118"/>
+          <line class="cut" x1="145.5" y1="2" x2="145.5" y2="118"/>
+        </svg>
+        <strong>Drop images here</strong>
+        <span>or tap to choose them</span>
+      </button>
+      <canvas id="preview" hidden></canvas>
+    </section>
+
+    <section class="panel" aria-label="Settings">
+      <input id="file" class="sr-only" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true">
+      <div class="actions">
+        <button type="button" class="btn" id="add">Add images…</button>
+        <button type="button" class="btn" id="remove" disabled>Remove</button>
+        <button type="button" class="btn" id="clear" disabled>Clear</button>
+      </div>
+      <ul class="list" id="list" hidden></ul>
+
+      <div class="fields">
+        <label>Slide width (px)<input id="w" type="number" inputmode="numeric" min="1" max="20000" value="1080"></label>
+        <label>Slide height (px)<input id="h" type="number" inputmode="numeric" min="1" max="20000" value="1350"></label>
+        <label>File name prefix<input id="prefix" type="text" value="slide" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+        <label>Format<select id="format"><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
+      </div>
+
+      <p class="info" id="info" aria-live="polite"></p>
+      <button type="button" class="btn primary wide" id="split" disabled>Split images</button>
+      <p class="status" id="status" role="status"></p>
+    </section>
+  </main>
+
+  <section class="results" id="results" hidden>
+    <div class="results-head">
+      <h2 id="resultsTitle">Slides</h2>
+      <div class="results-actions">
+        <button type="button" class="btn primary" id="zip">Download ZIP</button>
+        <button type="button" class="btn" id="share" hidden>Share or save to Photos</button>
+      </div>
+    </div>
+    <p class="hint" id="hint">Slides are numbered left to right, then top to bottom. Tap or click a slide to download it on its own.</p>
+    <div id="groups"></div>
+  </section>
+
+  <footer>
+    Open source (GPL-3.0). <a href="https://github.com/Filo-Piants/carousel-splitter">Source code</a> and
+    <a href="https://github.com/Filo-Piants/carousel-splitter/releases">desktop apps for Linux and Windows</a>.
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+// ==== ZIP (store only: PNG/JPEG are already compressed) ====
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+async function makeZip(files) { // files: [{path, blob}]
+  const enc = new TextEncoder();
+  const parts = [], central = [];
+  let offset = 0;
+  const d = new Date();
+  const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer());
+    const name = enc.encode(f.path);
+    const crc = crc32(data), size = data.length;
+
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, 0, true); lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, data);
+
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+    ch.setUint16(28, name.length, true); ch.setUint16(30, 0, true); ch.setUint16(32, 0, true);
+    ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true);
+    ch.setUint32(42, offset, true);
+    central.push(ch.buffer, name);
+
+    offset += 30 + name.length + size;
+  }
+  const cdSize = central.reduce((a, p) => a + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(4, 0, true); end.setUint16(6, 0, true);
+  end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true); end.setUint16(20, 0, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
+// ==== /ZIP ====
+
+// ==== App ====
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), drop = $("drop"), canvas = $("preview"), fileInput = $("file");
+const listEl = $("list"), infoEl = $("info"), statusEl = $("status");
+const wEl = $("w"), hEl = $("h"), prefixEl = $("prefix"), formatEl = $("format");
+const splitBtn = $("split"), removeBtn = $("remove"), clearBtn = $("clear");
+const resultsEl = $("results"), groupsEl = $("groups"), zipBtn = $("zip"), shareBtn = $("share");
+
+let items = [];      // {id, name, url, img, w, h}
+let current = -1;
+let uid = 0;
+let busy = false;
+let results = [];    // {folder, name, blob, url}
+let cache = null;    // downscaled preview of the current image
+let tileUsed = { tw: 0, th: 0 };
+
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function setStatus(text, isError = false) {
+  statusEl.textContent = text;
+  statusEl.classList.toggle("error", isError);
+}
+
+const num = (el) => {
+  const n = parseInt(el.value, 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+const tile = () => ({ tw: num(wEl), th: num(hEl) });
+function grid(it, tw, th) {
+  if (!tw || !th) return { cols: 0, rows: 0, lx: it.w, ly: it.h };
+  return { cols: Math.floor(it.w / tw), rows: Math.floor(it.h / th), lx: it.w % tw, ly: it.h % th };
+}
+function totalSlides() {
+  const { tw, th } = tile();
+  return items.reduce((sum, it) => { const g = grid(it, tw, th); return sum + g.cols * g.rows; }, 0);
+}
+const safeName = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim();
+const baseName = (n) => safeName(n.replace(/\.[^.]+$/, "")) || "image";
+
+// ---------- Loading ----------
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ url, img });
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("unsupported")); };
+    img.src = url;
+  });
+}
+
+async function addFiles(fileList) {
+  const all = [...fileList];
+  const files = all.filter((f) => f.type.startsWith("image/") ||
+    /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif|tiff?)$/i.test(f.name));
+  if (!files.length) {
+    if (all.length) setStatus("That doesn’t look like an image file.", true);
+    return;
+  }
+  setStatus("");
+  let first = -1;
+  const failed = [];
+  for (const f of files) {
+    try {
+      const { url, img } = await loadImage(f);
+      items.push({ id: ++uid, name: f.name, url, img, w: img.naturalWidth, h: img.naturalHeight });
+      if (first < 0) first = items.length - 1;
+    } catch (e) {
+      failed.push(f.name);
+    }
+  }
+  if (first >= 0) current = first;
+  refresh();
+  if (failed.length) setStatus("Couldn’t open: " + failed.join(", ") + ". Try PNG, JPEG or WebP.", true);
+}
+
+function removeCurrent() {
+  if (current < 0) return;
+  URL.revokeObjectURL(items[current].url);
+  items.splice(current, 1);
+  current = items.length ? Math.min(current, items.length - 1) : -1;
+  cache = null;
+  refresh();
+}
+function clearAll() {
+  items.forEach((it) => URL.revokeObjectURL(it.url));
+  items = []; current = -1; cache = null;
+  setStatus("");
+  refresh();
+}
+
+// ---------- UI ----------
+function refresh() {
+  listEl.hidden = items.length === 0;
+  listEl.replaceChildren(...items.map((it, i) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "item";
+    if (i === current) b.setAttribute("aria-current", "true");
+    const name = document.createElement("span"); name.className = "name"; name.textContent = it.name;
+    const dim = document.createElement("small"); dim.textContent = it.w + " × " + it.h;
+    b.append(name, dim);
+    b.addEventListener("click", () => { current = i; refresh(); });
+    li.append(b);
+    return li;
+  }));
+  removeBtn.disabled = clearBtn.disabled = current < 0;
+  updateInfo();
+  render();
+}
+
+function updateInfo() {
+  const { tw, th } = tile();
+  const lines = [];
+  if (current >= 0) {
+    const it = items[current], g = grid(it, tw, th);
+    lines.push("Image: " + it.w + " × " + it.h + " px");
+    lines.push("Result: " + g.cols + " × " + g.rows + " = " + g.cols * g.rows + " slide(s)");
+    if (g.lx || g.ly) lines.push("⚠ Leftover of " + g.lx + " px (width) / " + g.ly + " px (height) will be ignored.");
+  }
+  if (items.length > 1) lines.push("Total: " + totalSlides() + " slide(s) from " + items.length + " images");
+  infoEl.textContent = lines.join("\n");
+  splitBtn.disabled = busy || totalSlides() === 0;
+}
+
+function render() {
+  const it = items[current];
+  if (!it) { canvas.hidden = true; drop.hidden = false; return; }
+  drop.hidden = true; canvas.hidden = false;
+
+  const pad = 16;
+  const cw = stage.clientWidth - pad * 2, ch = stage.clientHeight - pad * 2;
+  if (cw < 10 || ch < 10) return;
+  const scale = Math.min(cw / it.w, ch / it.h, 2);
+  const dw = Math.max(1, Math.round(it.w * scale)), dh = Math.max(1, Math.round(it.h * scale));
+  const dpr = window.devicePixelRatio || 1;
+  const bw = Math.round(dw * dpr), bh = Math.round(dh * dpr);
+
+  if (!cache || cache.id !== it.id || cache.w !== bw || cache.h !== bh) {
+    const c = document.createElement("canvas");
+    c.width = bw; c.height = bh;
+    c.getContext("2d").drawImage(it.img, 0, 0, bw, bh);
+    cache = { id: it.id, w: bw, h: bh, c };
+  }
+  canvas.width = bw; canvas.height = bh;
+  canvas.style.width = dw + "px"; canvas.style.height = dh + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(cache.c, 0, 0);
+
+  const { tw, th } = tile();
+  const g = grid(it, tw, th);
+  if (!g.cols || !g.rows) return;
+  const sx = bw / it.w, sy = bh / it.h;
+
+  // Dim the leftover area that won't be exported
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  const usedW = g.cols * tw * sx, usedH = g.rows * th * sy;
+  if (g.lx) ctx.fillRect(usedW, 0, bw - usedW, bh);
+  if (g.ly) ctx.fillRect(0, usedH, usedW, bh - usedH);
+
+  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--cut").trim() || "#e5384a";
+  ctx.lineWidth = 2 * dpr;
+  ctx.setLineDash([8 * dpr, 5 * dpr]);
+  ctx.beginPath();
+  for (let c = 1; c <= g.cols; c++) { const x = c * tw * sx; ctx.moveTo(x, 0); ctx.lineTo(x, usedH); }
+  for (let r = 1; r <= g.rows; r++) { const y = r * th * sy; ctx.moveTo(0, y); ctx.lineTo(usedW, y); }
+  ctx.stroke();
+}
+
+// ---------- Splitting ----------
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+
+function clearResults() {
+  results.forEach((r) => URL.revokeObjectURL(r.url));
+  results = [];
+  groupsEl.replaceChildren();
+  resultsEl.hidden = true;
+}
+
+async function split() {
+  const { tw, th } = tile();
+  if (!items.length || !tw || !th || busy) return;
+  const fmt = formatEl.value, ext = fmt === "jpeg" ? "jpg" : "png";
+  const mime = "image/" + fmt;
+  const prefix = safeName(prefixEl.value) || "slide";
+
+  busy = true; splitBtn.disabled = true;
+  clearResults();
+  tileUsed = { tw, th };
+
+  const total = totalSlides();
+  const skipped = items.filter((it) => { const g = grid(it, tw, th); return g.cols * g.rows === 0; }).length;
+  const used = new Set();
+  const work = document.createElement("canvas");
+  work.width = tw; work.height = th;
+  const ctx = work.getContext("2d");
+  let done = 0;
+
+  try {
+    for (const it of items) {
+      const g = grid(it, tw, th);
+      if (g.cols * g.rows === 0) continue;
+      let folder = baseName(it.name) + "_slides", k = 2;
+      const root = folder;
+      while (used.has(folder)) folder = root + "_" + k++;
+      used.add(folder);
+      const digits = Math.max(2, String(g.cols * g.rows).length);
+      let n = 0;
+      for (let r = 0; r < g.rows; r++) {
+        for (let c = 0; c < g.cols; c++) {
+          n++;
+          ctx.clearRect(0, 0, tw, th);
+          if (fmt === "jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, tw, th); }
+          ctx.drawImage(it.img, c * tw, r * th, tw, th, 0, 0, tw, th);
+          const blob = await toBlob(work, mime, 0.95);
+          if (!blob) throw new Error("size");
+          results.push({ folder, name: prefix + "_" + String(n).padStart(digits, "0") + "." + ext, blob, url: URL.createObjectURL(blob) });
+          done++;
+          setStatus("Cutting slide " + done + " of " + total + "…");
+          await tick();
+        }
+      }
+    }
+  } catch (e) {
+    clearResults();
+    setStatus(e.message === "size"
+      ? "This browser couldn’t create slides that large. Try a smaller slide size."
+      : "Something went wrong while cutting the slides.", true);
+    busy = false; updateInfo();
+    return;
+  }
+
+  busy = false; updateInfo();
+  let msg = "Done: " + done + " slide(s).";
+  if (skipped) msg += " " + skipped + " image(s) skipped because they’re smaller than one slide.";
+  setStatus(msg);
+  showResults();
+}
+
+function showResults() {
+  if (!results.length) return;
+  const groups = new Map();
+  for (const r of results) {
+    if (!groups.has(r.folder)) groups.set(r.folder, []);
+    groups.get(r.folder).push(r);
+  }
+  groupsEl.replaceChildren(...[...groups].map(([folder, rs]) => {
+    const sec = document.createElement("div"); sec.className = "group";
+    if (groups.size > 1) { const h = document.createElement("h3"); h.textContent = folder; sec.append(h); }
+    const g = document.createElement("div"); g.className = "grid";
+    for (const r of rs) {
+      const a = document.createElement("a");
+      a.className = "slide-link"; a.href = r.url; a.download = r.name;
+      const im = document.createElement("img");
+      im.className = "thumb"; im.src = r.url; im.alt = r.name; im.loading = "lazy";
+      im.style.aspectRatio = tileUsed.tw + " / " + tileUsed.th;
+      const cap = document.createElement("span"); cap.textContent = r.name;
+      a.append(im, cap);
+      g.append(a);
+    }
+    sec.append(g);
+    return sec;
+  }));
+  $("resultsTitle").textContent = "Slides (" + results.length + ")";
+  resultsEl.hidden = false;
+  resultsEl.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" });
+}
+
+// ---------- Saving ----------
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function downloadZip() {
+  if (!results.length) return;
+  zipBtn.disabled = true;
+  try {
+    const zip = await makeZip(results.map((r) => ({ path: r.folder + "/" + r.name, blob: r.blob })));
+    const folders = new Set(results.map((r) => r.folder));
+    saveBlob(zip, folders.size === 1 ? [...folders][0] + ".zip" : "carousel_slides.zip");
+  } catch (e) {
+    setStatus("Couldn’t create the ZIP file.", true);
+  }
+  zipBtn.disabled = false;
+}
+
+async function shareSlides() {
+  const multi = new Set(results.map((r) => r.folder)).size > 1;
+  const files = results.map((r) => new File([r.blob], multi ? r.folder + "_" + r.name : r.name, { type: r.blob.type }));
+  try {
+    await navigator.share({ files });
+  } catch (e) {
+    if (e.name !== "AbortError") setStatus("Sharing isn’t available here. Use Download ZIP instead.", true);
+  }
+}
+
+// ---------- Events ----------
+$("add").addEventListener("click", () => fileInput.click());
+drop.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => { addFiles(fileInput.files).then(() => { fileInput.value = ""; }); });
+removeBtn.addEventListener("click", removeCurrent);
+clearBtn.addEventListener("click", clearAll);
+splitBtn.addEventListener("click", split);
+zipBtn.addEventListener("click", downloadZip);
+shareBtn.addEventListener("click", shareSlides);
+[wEl, hEl].forEach((el) => el.addEventListener("input", () => { updateInfo(); render(); }));
+
+new ResizeObserver(() => render()).observe(stage);
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+
+// Drag & drop anywhere on the page, and paste (Ctrl/Cmd+V)
+let dragDepth = 0;
+const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+window.addEventListener("dragenter", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth++; document.body.classList.add("dragging");
+});
+window.addEventListener("dragover", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+});
+window.addEventListener("dragleave", (e) => {
+  if (!hasFiles(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) document.body.classList.remove("dragging");
+});
+window.addEventListener("drop", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  addFiles(e.dataTransfer.files);
+});
+window.addEventListener("paste", (e) => {
+  const files = e.clipboardData ? [...e.clipboardData.files] : [];
+  if (files.length) addFiles(files);
+});
+
+// Share button only where the browser can share image files (most phones)
+try {
+  const probe = new File([""], "a.png", { type: "image/png" });
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [probe] })) shareBtn.hidden = false;
+} catch (e) { /* not supported */ }
+
+refresh();
+</script>
+</body>
+</html>

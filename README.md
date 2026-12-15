@@ -10,6 +10,14 @@ Questo programma l'ho creato con l'aiuto di [Claude](https://claude.ai), per evi
 
 Qui tutto avviene **in locale**, sul tuo computer: nessun upload, nessun account, nessun tracciamento, nessuna connessione di rete.
 
+## Versione web
+
+Non vuoi installare niente? Usa il programma direttamente dal browser, da computer o da telefono:
+
+**https://filo-piants.github.io/carousel-splitter/**
+
+Funziona anche qui tutto in locale: le immagini non vengono caricate da nessuna parte (la pagina blocca per intero le connessioni di rete). Puoi trascinare più immagini sulla pagina, incollarle con Ctrl+V oppure sceglierle dal dispositivo, poi scaricare le slide in un file ZIP. Da telefono c'è anche il pulsante per condividerle o salvarle direttamente nelle Foto.
+
 ## Download
 
 Vai nella sezione [**Releases**](https://github.com/Filo-Piants/carousel-splitter/releases) e scarica il file per il tuo sistema.
